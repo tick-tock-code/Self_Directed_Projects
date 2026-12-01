@@ -71,6 +71,22 @@ C:\ProgramData\anaconda3\envs\torch_env2\python.exe scripts\run_weight_decay_gri
 
 The grid evaluates validation only by default. After choosing one or two configs from `runs\grid_lr1e5_wd\grid_validation_summary.csv`, run test evaluation explicitly on the selected run.
 
+Run feature ablation with the current best LSTM config:
+
+```powershell
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe scripts\run_feature_ablation.py --dry-run
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe scripts\run_feature_ablation.py --resume
+```
+
+The feature-ablation grid is validation-only by default. See `future_experiments/research_hypotheses_and_experiments.md` for the research rationale.
+
+Run the same ablation on a separate top-200 dataset:
+
+```powershell
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe -m quant_rnn data --output-dir data_top200_5y --years 5 --top-n 200 --train-years 3 --val-years 1 --test-years 1 --end-date 2026-05-02
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe scripts\run_feature_ablation.py --data-dir data_top200_5y --output-dir runs\feature_ablation_lstm_lr1e5_top200 --resume
+```
+
 Run expanding-window walk-forward research:
 
 ```powershell
@@ -92,6 +108,7 @@ C:\ProgramData\anaconda3\envs\torch_env2\python.exe -m quant_rnn walk-forward --
 - Checkpoint selection: validation daily IC by default.
 - Regularization: optional Adam weight decay; `1e-4` is the current recommended next experiment.
 - Diagnostics: evaluation writes quintile monotonicity tables/plots by default.
+- Feature subsets: `train` and `walk-forward` accept `--feature-columns`.
 
 ## Important Leakage Rules
 
@@ -122,6 +139,8 @@ quant_rnn/
 |-- metrics.py       # regression/directional metrics
 `-- io.py            # JSON and directory helpers
 
+future_experiments/  # living research hypotheses and planned experiment sequence
+scripts/             # reusable local experiment runners
 tests/               # unittest-based tests; no pytest dependency required
 ```
 

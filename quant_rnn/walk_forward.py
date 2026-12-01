@@ -13,7 +13,7 @@ from .evaluation import evaluate_equal_weight_baseline, evaluate_prediction_fram
 from .io import ensure_dir, parse_csv_list, timestamp_slug, write_json
 from .models import create_model
 from .sequences import EquitySequenceDataset
-from .training import choose_device, set_seed, train_model
+from .training import choose_device, resolve_feature_columns, set_seed, train_model
 
 
 def make_expanding_folds(
@@ -79,6 +79,7 @@ def run_walk_forward_stage(args) -> int:
     run_dir = Path(args.run_dir) if args.run_dir else Path("runs") / timestamp_slug()
     walk_dir = ensure_dir(run_dir / "walk_forward")
     models = parse_csv_list(args.models)
+    feature_columns = resolve_feature_columns(getattr(args, "feature_columns", None))
     baselines = parse_csv_list(args.baselines)
     strategies = parse_csv_list(args.strategies)
     device = choose_device(args.device)
@@ -100,7 +101,7 @@ def run_walk_forward_stage(args) -> int:
             "selection_metric": args.selection_metric,
             "early_stopping_patience": args.early_stopping_patience,
             "early_stopping_min_delta": args.early_stopping_min_delta,
-            "feature_columns": DEFAULT_FEATURE_COLUMNS,
+            "feature_columns": feature_columns,
             "target_column": TARGET_COLUMN,
             "device": str(device),
             "seed": args.seed,
@@ -117,7 +118,7 @@ def run_walk_forward_stage(args) -> int:
         evaluation_dir = ensure_dir(fold_dir / "evaluation")
         fold_frame = fold["frame"].copy()
 
-        scaler = fit_standard_scaler(fold_frame, DEFAULT_FEATURE_COLUMNS)
+        scaler = fit_standard_scaler(fold_frame, feature_columns)
         scaled_fold = apply_standard_scaler(fold_frame, scaler)
         write_json(fold_dir / "scaler.json", scaler)
         fold_meta = {key: value for key, value in fold.items() if key != "frame"}
@@ -125,9 +126,9 @@ def run_walk_forward_stage(args) -> int:
         write_json(fold_dir / "fold_metadata.json", fold_meta)
         fold_manifest.append(fold_meta)
 
-        train_dataset = EquitySequenceDataset(scaled_fold, "train", args.sequence_length, DEFAULT_FEATURE_COLUMNS, TARGET_COLUMN)
-        val_dataset = EquitySequenceDataset(scaled_fold, "val", args.sequence_length, DEFAULT_FEATURE_COLUMNS, TARGET_COLUMN)
-        test_dataset = EquitySequenceDataset(scaled_fold, "test", args.sequence_length, DEFAULT_FEATURE_COLUMNS, TARGET_COLUMN)
+        train_dataset = EquitySequenceDataset(scaled_fold, "train", args.sequence_length, feature_columns, TARGET_COLUMN)
+        val_dataset = EquitySequenceDataset(scaled_fold, "val", args.sequence_length, feature_columns, TARGET_COLUMN)
+        test_dataset = EquitySequenceDataset(scaled_fold, "test", args.sequence_length, feature_columns, TARGET_COLUMN)
         if len(train_dataset) == 0 or len(val_dataset) == 0 or len(test_dataset) == 0:
             print(f"Skipping fold {fold_index}: at least one split has no valid sequences.")
             continue
@@ -138,7 +139,7 @@ def run_walk_forward_stage(args) -> int:
         for model_name in models:
             model = create_model(
                 model_name,
-                input_size=len(DEFAULT_FEATURE_COLUMNS),
+                input_size=len(feature_columns),
                 hidden_size=args.hidden_size,
                 num_layers=args.num_layers,
                 dropout=args.dropout,
@@ -163,13 +164,13 @@ def run_walk_forward_stage(args) -> int:
             checkpoint_payload = {
                 "model_name": model_name,
                 "model_config": {
-                    "input_size": len(DEFAULT_FEATURE_COLUMNS),
+                    "input_size": len(feature_columns),
                     "hidden_size": args.hidden_size,
                     "num_layers": args.num_layers,
                     "dropout": args.dropout,
                     "tcn_kernel_size": args.tcn_kernel_size,
                 },
-                "feature_columns": DEFAULT_FEATURE_COLUMNS,
+                "feature_columns": feature_columns,
                 "sequence_length": args.sequence_length,
                 "target_column": TARGET_COLUMN,
                 "state_dict_path": str(checkpoint_path.relative_to(fold_dir)),

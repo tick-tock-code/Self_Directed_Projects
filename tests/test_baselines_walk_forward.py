@@ -93,6 +93,7 @@ class BaselineAndWalkForwardTests(unittest.TestCase):
                 data_dir=str(data_dir),
                 run_dir=tmp_run,
                 models="rnn",
+                feature_columns="r_cc,r_on",
                 baselines="cash_zero",
                 strategies="rank_long_short",
                 initial_train_years=1,
@@ -124,6 +125,8 @@ class BaselineAndWalkForwardTests(unittest.TestCase):
             self.assertFalse(pd.read_csv(summary).empty)
             fold_meta = pd.read_json(Path(tmp_run) / "walk_forward" / "fold_001" / "fold_metadata.json", typ="series")
             self.assertEqual(float(fold_meta["weight_decay"]), 1e-4)
+            checkpoint = pd.read_json(Path(tmp_run) / "walk_forward" / "fold_001" / "checkpoints" / "rnn_checkpoint.json", typ="series")
+            self.assertEqual(checkpoint["model_config"]["input_size"], 2)
 
 
 if __name__ == "__main__":

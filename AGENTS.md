@@ -14,6 +14,8 @@ Start with:
 - `quant_rnn/aggregation.py` for validation summaries and selection comparisons from stored grid checkpoints.
 - `quant_rnn/seed_sweep.py` for repeated fixed-config training across random seeds.
 - `scripts/run_weight_decay_grid.py` for the reusable LSTM `1e-5` learning-rate weight-decay grid runner.
+- `scripts/run_feature_ablation.py` for the reusable validation-only feature-ablation runner.
+- `future_experiments/research_hypotheses_and_experiments.md` for the current research roadmap.
 
 Generated artifacts are ignored by git:
 

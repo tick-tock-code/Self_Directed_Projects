@@ -37,6 +37,16 @@ def set_seed(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+def resolve_feature_columns(value: str | list[str] | tuple[str, ...] | None) -> list[str]:
+    columns = parse_csv_list(value)
+    if not columns:
+        return list(DEFAULT_FEATURE_COLUMNS)
+    invalid = sorted(set(columns) - set(DEFAULT_FEATURE_COLUMNS))
+    if invalid:
+        raise ValueError(f"Unknown feature columns: {invalid}. Expected subset of {DEFAULT_FEATURE_COLUMNS}")
+    return columns
+
+
 def evaluate_model(model: nn.Module, loader: DataLoader, device: torch.device) -> dict[str, float]:
     model.eval()
     preds = []
@@ -164,7 +174,7 @@ def run_train_stage(args) -> int:
         raise FileNotFoundError(f"Missing scaled data: {scaled_path}")
 
     frame = pd.read_parquet(scaled_path)
-    feature_columns = DEFAULT_FEATURE_COLUMNS
+    feature_columns = resolve_feature_columns(getattr(args, "feature_columns", None))
     train_dataset = EquitySequenceDataset(frame, "train", args.sequence_length, feature_columns, TARGET_COLUMN)
     val_dataset = EquitySequenceDataset(frame, "val", args.sequence_length, feature_columns, TARGET_COLUMN)
     if len(train_dataset) == 0 or len(val_dataset) == 0:

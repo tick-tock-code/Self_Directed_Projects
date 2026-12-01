@@ -46,6 +46,7 @@ Implemented safeguards:
 - Walk-forward mode fits a separate scaler on each fold's train rows only.
 - Adam weight decay is supported for train, walk-forward, and seed-sweep.
 - Evaluation writes quintile monotonicity diagnostics by default.
+- Train and walk-forward support explicit feature subsets through `--feature-columns`.
 
 Verification completed:
 
@@ -348,6 +349,32 @@ runs/grid_lr1e5_wd/grid_validation_summary.csv
 ```
 
 This grid is validation-only by default to avoid repeated test-set peeking. `learning_rate=1e-5` may train slowly, so the script uses `epochs=50` and `early_stopping_patience=8`.
+
+Run feature ablation:
+
+```powershell
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe scripts\run_feature_ablation.py --dry-run
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe scripts\run_feature_ablation.py --resume
+```
+
+Feature ablation output:
+
+```text
+runs/feature_ablation_lstm_lr1e5/feature_ablation_validation_summary.csv
+```
+
+Run top-200 feature ablation:
+
+```powershell
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe -m quant_rnn data --output-dir data_top200_5y --years 5 --top-n 200 --train-years 3 --val-years 1 --test-years 1 --end-date 2026-05-02
+C:\ProgramData\anaconda3\envs\torch_env2\python.exe scripts\run_feature_ablation.py --data-dir data_top200_5y --output-dir runs\feature_ablation_lstm_lr1e5_top200 --resume
+```
+
+Top-200 feature ablation output:
+
+```text
+runs/feature_ablation_lstm_lr1e5_top200/feature_ablation_validation_summary.csv
+```
 
 Evaluate with baselines:
 

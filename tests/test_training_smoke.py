@@ -12,7 +12,7 @@ from quant_rnn.constants import DEFAULT_FEATURE_COLUMNS
 from quant_rnn.io import read_json
 from quant_rnn.models import create_model
 from quant_rnn.sequences import EquitySequenceDataset
-from quant_rnn.training import run_train_stage, train_model
+from quant_rnn.training import resolve_feature_columns, run_train_stage, train_model
 
 
 class TrainingSmokeTests(unittest.TestCase):
@@ -96,6 +96,12 @@ class TrainingSmokeTests(unittest.TestCase):
         self.assertTrue(metric_improved("val_daily_ic", 0.2, 0.1, 0.0))
         self.assertFalse(metric_improved("val_daily_ic", 0.0, 0.1, 0.0))
 
+    def test_resolve_feature_columns_validates_subset(self):
+        self.assertEqual(resolve_feature_columns("r_cc,r_on"), ["r_cc", "r_on"])
+        self.assertEqual(resolve_feature_columns(None), DEFAULT_FEATURE_COLUMNS)
+        with self.assertRaises(ValueError):
+            resolve_feature_columns("r_cc,not_a_feature")
+
     def test_train_model_passes_weight_decay_to_adam(self):
         rows = []
         dates = pd.bdate_range("2020-01-01", periods=12)
@@ -160,6 +166,7 @@ class TrainingSmokeTests(unittest.TestCase):
                 data_dir=str(data_dir),
                 run_dir=tmp_run,
                 models="rnn",
+                feature_columns="r_cc,r_on",
                 sequence_length=3,
                 epochs=1,
                 batch_size=8,
@@ -176,8 +183,13 @@ class TrainingSmokeTests(unittest.TestCase):
                 seed=42,
             )
             run_train_stage(args)
-            self.assertEqual(read_json(Path(tmp_run) / "run_config.json")["weight_decay"], 1e-4)
-            self.assertEqual(read_json(Path(tmp_run) / "checkpoints" / "rnn_checkpoint.json")["weight_decay"], 1e-4)
+            run_config = read_json(Path(tmp_run) / "run_config.json")
+            checkpoint = read_json(Path(tmp_run) / "checkpoints" / "rnn_checkpoint.json")
+            self.assertEqual(run_config["weight_decay"], 1e-4)
+            self.assertEqual(run_config["feature_columns"], ["r_cc", "r_on"])
+            self.assertEqual(checkpoint["weight_decay"], 1e-4)
+            self.assertEqual(checkpoint["feature_columns"], ["r_cc", "r_on"])
+            self.assertEqual(checkpoint["model_config"]["input_size"], 2)
 
 
 if __name__ == "__main__":
